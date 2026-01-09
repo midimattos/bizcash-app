@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <title>BizCash - Gestão MEI</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-50 pb-24 font-sans">
+
+    <header class="bg-white border-b p-4 sticky top-0 z-30">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-black text-slate-900 tracking-tight">Biz<span class="text-emerald-500">Cash</span></h1>
+            <div class="flex items-center gap-3">
+                <button onclick="exportMonthlyReport()" class="bg-slate-100 p-2 rounded-xl text-slate-600 active:scale-90 transition-all">
+                    <i data-lucide="file-down" class="w-5 h-5"></i>
+                </button>
+                <div class="text-right leading-none">
+                    <p class="text-[8px] font-black text-slate-400 uppercase">Limite MEI</p>
+                    <p id="mei-limit-percent" class="text-[10px] font-black text-amber-600">0%</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4 space-y-4">
+        
+        <div class="bg-slate-900 rounded-[2.5rem] p-7 text-white shadow-2xl relative overflow-hidden">
+            <div class="relative z-10">
+                <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1">Lucro Líquido Mensal</p>
+                <h2 id="monthly-profit" class="text-4xl font-black text-emerald-400 tracking-tight">R$ 0,00</h2>
+                
+                <div class="grid grid-cols-2 gap-4 mt-6 pt-6 border-t border-white/10">
+                    <div>
+                        <p class="text-slate-500 text-[9px] uppercase font-bold">Faturamento</p>
+                        <p id="total-revenue" class="font-bold text-sm text-slate-200">R$ 0,00</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-[9px] uppercase font-bold">Despesas</p>
+                        <p id="total-expenses" class="font-bold text-sm text-red-400">R$ 0,00</p>
+                    </div>
+                </div>
+            </div>
+            <div class="absolute -right-10 -top-10 w-40 h-40 bg-emerald-500/10 rounded-full blur-3xl"></div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Faturamento Anual MEI</h3>
+                <span id="mei-value" class="text-[10px] font-bold text-slate-900">R$ 0,00 / 81k</span>
+            </div>
+            <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                <div id="mei-bar" class="bg-amber-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(245,158,11,0.3)]" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <button onclick="openModal('income')" class="bg-emerald-600 text-white p-5 rounded-[2rem] flex items-center justify-center gap-2 font-black uppercase text-[10px] tracking-widest shadow-lg active:scale-95 transition-all">
+                <i data-lucide="plus" class="w-4 h-4"></i> Registrar Venda
+            </button>
+            <button onclick="openModal('expense')" class="bg-slate-800 text-white p-5 rounded-[2rem] flex items-center justify-center gap-2 font-black uppercase text-[10px] tracking-widest shadow-lg active:scale-95 transition-all">
+                <i data-lucide="minus" class="w-4 h-4"></i> Lançar Gasto
+            </button>
+        </div>
+
+        <div class="space-y-3">
+            <h3 class="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-2">Fluxo de Caixa Hoje</h3>
+            <div id="daily-flow" class="space-y-2"></div>
+        </div>
+    </main>
+
+    <div id="biz-modal" class="fixed inset-0 bg-slate-900/60 hidden items-end z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-md mx-auto rounded-[2.5rem] p-8 animate-slide">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="modal-title" class="text-xl font-black uppercase italic text-slate-800">Nova Venda</h3>
+                <button onclick="closeModal()" class="bg-slate-100 p-2 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="biz-form" class="space-y-5">
+                <input type="hidden" id="entry-type">
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase ml-2">O que foi?</label>
+                    <input type="text" id="entry-desc" placeholder="Ex: Venda de Produto A" class="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:border-emerald-500" required>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase ml-2">Valor Total</label>
+                    <input type="number" id="entry-amount" placeholder="0.00" step="0.01" class="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:border-emerald-500 font-bold text-lg" required>
+                </div>
+                
+                <div id="expense-options" class="hidden">
+                    <label class="text-[10px] font-black text-slate-400 uppercase ml-2">Classificação do Gasto</label>
+                    <select id="expense-cat" class="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none text-sm font-bold">
+                        <option value="Variavel">Custo Variável (Produto/Taxas)</option>
+                        <option value="Fixa">Custo Fixo (Aluguel/Contas)</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="w-full bg-emerald-600 text-white p-5 rounded-2xl font-black uppercase tracking-widest shadow-xl active:scale-95 transition-all">
+                    Confirmar Lançamento
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
