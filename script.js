@@ -3,9 +3,9 @@ const MEI_LIMIT = 81000;
 
 function updateUI() {
     const now = dayjs();
+    // Dashboard Geral sempre baseado no mês atual para clareza financeira
     const currentMonthLogs = logs.filter(l => dayjs(l.date).isSame(now, 'month'));
     const currentYearLogs = logs.filter(l => dayjs(l.date).isSame(now, 'year'));
-    const currentDayLogs = logs.filter(l => dayjs(l.date).isSame(now, 'day'));
 
     const revenue = currentMonthLogs.filter(l => l.type === 'income').reduce((a, b) => a + b.amount, 0);
     const expenses = currentMonthLogs.filter(l => l.type === 'expense').reduce((a, b) => a + b.amount, 0);
@@ -25,15 +25,38 @@ function updateUI() {
     document.getElementById('mei-limit-percent').innerText = `${meiPercent.toFixed(1)}%`;
     document.getElementById('mei-bar').className = meiPercent > 85 ? 'bg-red-500 h-full rounded-full' : 'bg-amber-500 h-full rounded-full';
 
-    renderDaily(currentDayLogs);
+    // Aplica o filtro de extrato na lista
+    applyFilter();
     localStorage.setItem('bizcash_data_v1', JSON.stringify(logs));
 }
 
-function renderDaily(dayLogs) {
-    const container = document.getElementById('daily-flow');
-    container.innerHTML = dayLogs.length ? '' : '<div class="text-center py-10 opacity-30 font-black text-[9px] uppercase tracking-widest">Sem vendas no momento</div>';
+function applyFilter() {
+    const startVal = document.getElementById('filter-start').value;
+    const endVal = document.getElementById('filter-end').value;
 
-    dayLogs.slice().reverse().forEach(l => {
+    let filteredLogs = [...logs];
+
+    if (startVal && endVal) {
+        // Filtra registros entre as datas selecionadas (inclusive)
+        filteredLogs = logs.filter(l => {
+            const dateStr = dayjs(l.date).format('YYYY-MM-DD');
+            return dateStr >= startVal && dateStr <= endVal;
+        });
+    } else {
+        // Comportamento padrão: Mostrar apenas o dia de hoje se não houver filtro
+        const today = dayjs().format('YYYY-MM-DD');
+        filteredLogs = logs.filter(l => dayjs(l.date).format('YYYY-MM-DD') === today);
+    }
+
+    renderDaily(filteredLogs);
+}
+
+function renderDaily(displayLogs) {
+    const container = document.getElementById('daily-flow');
+    container.innerHTML = displayLogs.length ? '' : '<div class="text-center py-10 opacity-30 font-black text-[9px] uppercase tracking-widest">Nenhum registro neste período</div>';
+
+    // Ordenar do mais novo para o mais antigo
+    displayLogs.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(l => {
         const div = document.createElement('div');
         div.className = "bg-white p-4 rounded-2xl flex justify-between items-center border border-slate-100 shadow-sm animate-slide";
         div.innerHTML = `
@@ -43,7 +66,9 @@ function renderDaily(dayLogs) {
                 </div>
                 <div>
                     <p class="text-xs font-black text-slate-800 tracking-tight">${l.desc}</p>
-                    <p class="text-[9px] text-slate-400 font-bold uppercase tracking-tighter">${l.category}</p>
+                    <p class="text-[9px] text-slate-400 font-bold uppercase tracking-tighter">
+                        ${dayjs(l.date).format('DD/MM')} • ${l.category}
+                    </p>
                 </div>
             </div>
             <p class="text-sm font-black ${l.type === 'income' ? 'text-emerald-600' : 'text-slate-700'}">
@@ -61,6 +86,8 @@ function openModal(type) {
     document.getElementById('expense-options').classList.toggle('hidden', type === 'income');
     document.getElementById('biz-modal').classList.replace('hidden', 'flex');
 }
+
+function closeModal() { document.getElementById('biz-modal').classList.replace('flex', 'hidden'); }
 
 document.getElementById('biz-form').onsubmit = (e) => {
     e.preventDefault();
@@ -97,6 +124,18 @@ async function exportMonthlyReport() {
     doc.save(`Fechamento_BizCash_${now.format('MM_YYYY')}.pdf`);
 }
 
-function closeModal() { document.getElementById('biz-modal').classList.replace('flex', 'hidden'); }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// Event Listeners para os filtros de data
+document.getElementById('filter-start').addEventListener('change', applyFilter);
+document.getElementById('filter-end').addEventListener('change', applyFilter);
+
+// Registro do Service Worker para modo offline
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+            .then(() => console.log('BizCash: PWA Ativo'))
+            .catch(err => console.log('Erro SW:', err));
+    });
+}
+
+// Inicializa a UI
 updateUI();
